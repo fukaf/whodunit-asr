@@ -593,6 +593,30 @@ def test_wer_uses_characters_for_japanese():
     assert word_error_rate("こんにちは", "こんにちは世界", character=True)["wer"] > 0
 
 
+# -- enrol from a finished job ---------------------------------------------
+
+async def test_enrol_speaker_directly_from_job_result(client, sample):
+    job = await _finished_job(client, sample)
+    resp = await client.post(f"/api/jobs/{job['id']}/enroll",
+                             json={"speaker": "SPEAKER_00", "name": "Taro"})
+    assert resp.status_code == 201, resp.text
+    speaker = resp.json()["speaker"]
+    assert speaker["display_name"] == "Taro"
+    assert speaker["consent_scope"] == "persistent"
+    assert "anchor" not in speaker and "vector" not in speaker
+
+    listed = (await client.get("/api/registry")).json()["speakers"]
+    assert [s["display_name"] for s in listed] == ["Taro"]
+
+    # A second enrolment of the same name must be an explicit, informed act.
+    dupe = await client.post(f"/api/jobs/{job['id']}/enroll",
+                             json={"speaker": "SPEAKER_01", "name": "Taro"})
+    assert dupe.status_code == 409
+    unknown = await client.post(f"/api/jobs/{job['id']}/enroll",
+                                json={"speaker": "SPEAKER_99", "name": "Nobody"})
+    assert unknown.status_code == 404
+
+
 # -- CLI entry ------------------------------------------------------------
 
 def test_serve_refuses_a_public_bind():

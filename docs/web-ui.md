@@ -65,10 +65,15 @@ and lets you type a display name. A **one-click "Apply"** button appears for
 job (including one produced before this button existed) gets its suggested name
 without re-running transcription. Renaming writes `speaker_display` back to the
 JSON and regenerates the `.txt`/`.srt`/`.md` exports; it is session-only and
-never writes a voiceprint. Treat low scores with suspicion: diarization can
-split one person into several clusters, and a confident-looking name on a
-0.08-score cluster is not evidence. The ▶ button asks the server for a decoded WAV slice of the
-source, so listening to a turn does not seek inside a compressed long file.
+never writes a voiceprint. **Enrol voice** is the separate, explicit action
+that stores the speaker's vector in the registry (`persistent` consent); jobs
+with saved artifacts reuse the vector computed during transcription, older jobs
+recompute it from a few of that speaker's longest utterances. An active name
+cannot be enrolled twice — manage the existing entry instead. Treat low scores
+with suspicion: diarization can split one person into several clusters, and a
+confident-looking name on a 0.08-score cluster is not evidence. The ▶ button
+asks the server for a decoded WAV slice of the source, so listening to a turn
+does not seek inside a compressed long file.
 Cancel is cooperative: the cancel flag is checked on stage boundaries, so a
 chunk already running must finish first.
 
@@ -158,6 +163,7 @@ Two details are worth knowing before extending this layer:
 | GET | `/api/jobs/{id}/result` | full result JSON |
 | GET | `/api/jobs/{id}/summary` | header facts + speaker cards |
 | POST | `/api/jobs/{id}/rename` | set `speaker_display`, regenerate text formats |
+| POST | `/api/jobs/{id}/enroll` | store one speaker's vector in the registry |
 | GET | `/api/jobs/{id}/export?fmt=json\|txt\|srt\|md` | download |
 | GET | `/api/jobs/{id}/audio` | original file with range support |
 | GET | `/api/jobs/{id}/clip?start=&seconds=` | decoded WAV slice |
@@ -202,7 +208,7 @@ Interactive docs are at `/api/docs`.
 ## 6. Tests
 
 ```bash
-python -m pytest -q        # 83 tests, no GPU, no model downloads
+python -m pytest -q        # 84 tests, no GPU, no model downloads
 ```
 
 `tests/test_server.py` drives the app in-process with `httpx.ASGITransport`

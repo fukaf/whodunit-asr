@@ -31,6 +31,16 @@ Change types: **Added** · **Changed** · **Fixed** · **Removed** · **Deprecat
 - **Replay results are first-class**: each run gets its own result JSON, text
   exports and an `eval.html?id=…&run=…` deep link.
 
+### Added
+
+- **Enrol a voice directly from a transcript**: each speaker card on the job
+  page now has an **Enrol voice** button. It uses the name already typed there
+  and writes the speaker's vector to the local registry with explicit
+  `persistent` consent. Jobs with artifacts reuse the vector computed during
+  transcription; older jobs fall back to decoding that speaker's longest
+  utterances from the source audio. No embedding is returned to the browser,
+  and enrolling a name that is already active is refused with 409.
+
 ### Fixed
 
 - `sdts serve --registry PATH` only affected the registry-management page;

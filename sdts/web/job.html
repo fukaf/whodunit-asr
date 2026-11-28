@@ -186,6 +186,13 @@ function renderSpeakers() {
         el("span", { class: "id", text: spk.id }),
       ]),
       el("div", { style: "margin-top:6px" }, [nameInput]),
+      el("div", { class: "row", style: "margin-top:5px" }, [
+        el("button", {
+          class: "ghost", style: "padding:2px 9px;font-size:12px",
+          text: t("job.speakers.enrol"),
+          onclick: () => enrolSpeaker(spk.id, nameInput.value),
+        }),
+      ]),
       suggestion,
       el("div", { class: "facts", text: facts.join(" · ") }),
     ]));
@@ -204,6 +211,22 @@ async function rename(speaker, name) {
     }
     renderSpeakers();
     renderTranscript();
+  } catch (err) {
+    banner(flash, errorText(err, t));
+  }
+}
+
+async function enrolSpeaker(speaker, name) {
+  const clean = (name || "").trim();
+  if (!clean) {
+    banner(flash, t("job.speakers.name.placeholder"));
+    return;
+  }
+  try {
+    const out = await api(`/api/jobs/${jobId}/enroll`, {
+      method: "POST", body: { speaker, name: clean, consent: "persistent" },
+    });
+    banner(flash, t("job.speakers.enrolled", { name: out.speaker.display_name }), "ok");
   } catch (err) {
     banner(flash, errorText(err, t));
   }
