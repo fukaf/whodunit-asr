@@ -33,6 +33,13 @@ Change types: **Added** · **Changed** · **Fixed** · **Removed** · **Deprecat
 
 ### Added
 
+- **Speaker cluster merging with undo**: tick several `SPEAKER_0i` cards on a
+  finished job and merge them into one identity. `POST /api/jobs/{id}/merge`
+  rewrites the result JSON, `speaker_stats`, text exports, diarization turns and
+  the saved per-speaker vectors (weighted by speech seconds); the merged vector
+  is immediately usable by replay, evaluation and enrolment. A snapshot of the
+  affected files is written under `<data-dir>/snapshots/` and
+  `POST /api/jobs/{id}/merge/undo` restores it byte-for-byte.
 - **Enrol a voice directly from a transcript**: each speaker card on the job
   page now has an **Enrol voice** button. It uses the name already typed there
   and writes the speaker's vector to the local registry with explicit
