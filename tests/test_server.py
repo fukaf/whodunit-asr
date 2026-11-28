@@ -617,6 +617,58 @@ async def test_enrol_speaker_directly_from_job_result(client, sample):
     assert unknown.status_code == 404
 
 
+# -- speaker merging ------------------------------------------------------
+
+async def test_merge_speakers_and_undo(client, sample, app):
+    job = await _finished_job(client, sample)
+    before = (await client.get(f"/api/jobs/{job['id']}/result")).json()
+    assert before["speakers"] == ["SPEAKER_00", "SPEAKER_01"]
+
+    resp = await client.post(f"/api/jobs/{job['id']}/merge",
+                             json={"target": "SPEAKER_00", "sources": ["SPEAKER_01"]})
+    assert resp.status_code == 200, resp.text
+    merged = resp.json()
+    assert merged["speakers"] == ["SPEAKER_00"]
+    assert merged["merged_seconds"] == 2.0
+
+    after = (await client.get(f"/api/jobs/{job['id']}/result")).json()
+    assert after["speakers"] == ["SPEAKER_00"]
+    assert {u["speaker"] for u in after["utterances"]} == {"SPEAKER_00"}
+    assert list(after["speaker_stats"]) == ["SPEAKER_00"]
+    assert after["meta"]["speaker_merges"][0]["snapshot_id"] == merged["snapshot_id"]
+
+    txt = (await client.get(f"/api/jobs/{job['id']}/export?fmt=txt")).text
+    assert "SPEAKER_01" not in txt
+
+    artifacts = app.state.jobs.data_dir / "artifacts" / job["id"]
+    vectors = json.loads((artifacts / "speaker_vectors.json").read_text(encoding="utf-8"))
+    assert list(vectors) == ["SPEAKER_00"]
+    turns = json.loads((artifacts / "turns.json").read_text(encoding="utf-8"))
+    assert {t["speaker"] for t in turns} == {"SPEAKER_00"}
+
+    replay = (await client.post(f"/api/jobs/{job['id']}/replay", json={
+        "runs": [{"name": "merged", "config": {}}]})).json()
+    assert replay["runs"][0]["speakers"] == ["SPEAKER_00"]
+
+    undone = await client.post(f"/api/jobs/{job['id']}/merge/undo",
+                               json={"snapshot_id": merged["snapshot_id"]})
+    assert undone.status_code == 200, undone.text
+    restored = (await client.get(f"/api/jobs/{job['id']}/result")).json()
+    assert restored == before
+    vectors = json.loads((artifacts / "speaker_vectors.json").read_text(encoding="utf-8"))
+    assert set(vectors) == {"SPEAKER_00", "SPEAKER_01"}
+
+
+async def test_merge_rejects_bad_speakers(client, sample):
+    job = await _finished_job(client, sample)
+    bad = await client.post(f"/api/jobs/{job['id']}/merge",
+                            json={"target": "SPEAKER_00", "sources": ["SPEAKER_99"]})
+    assert bad.status_code == 404
+    same = await client.post(f"/api/jobs/{job['id']}/merge",
+                             json={"target": "SPEAKER_00", "sources": ["SPEAKER_00"]})
+    assert same.status_code == 400
+
+
 # -- CLI entry ------------------------------------------------------------
 
 def test_serve_refuses_a_public_bind():

@@ -60,6 +60,13 @@
 
     <aside>
       <h2 style="margin-top:0" data-i18n="job.speakers.title"></h2>
+      <div class="row" style="margin-bottom:8px">
+        <button id="merge-selected" class="ghost" style="font-size:12px;padding:3px 9px"
+                data-i18n="job.merge.select"></button>
+        <button id="undo-merge" class="ghost" style="font-size:12px;padding:3px 9px"
+                data-i18n="job.merge.undo" hidden></button>
+      </div>
+      <p class="faint" style="margin:0 0 8px" data-i18n="job.merge.hint"></p>
       <div id="speakers"></div>
       <audio id="player" preload="none" style="width:100%;margin-top:6px" hidden></audio>
     </aside>
@@ -88,6 +95,7 @@ const state = {
   search: "",
   es: null,
   poll: null,
+  mergeSelection: new Set(),
 };
 
 if (!jobId) {
@@ -182,6 +190,14 @@ function renderSpeakers() {
 
     host.appendChild(el("div", { class: "speaker-card" }, [
       el("div", { class: "head" }, [
+        el("input", {
+          type: "checkbox", checked: state.mergeSelection.has(spk.id),
+          title: t("job.merge.select"),
+          onchange: (e) => {
+            if (e.target.checked) state.mergeSelection.add(spk.id);
+            else state.mergeSelection.delete(spk.id);
+          },
+        }),
         el("span", { class: "dot", style: `background:${colour}` }),
         el("span", { class: "id", text: spk.id }),
       ]),
@@ -198,6 +214,8 @@ function renderSpeakers() {
     ]));
   }
   host.appendChild(el("p", { class: "faint", text: t("job.speakers.rename.hint") }));
+  const merges = state.summary.meta?.speaker_merges || [];
+  document.getElementById("undo-merge").hidden = !merges.length;
 }
 
 async function rename(speaker, name) {
@@ -227,6 +245,46 @@ async function enrolSpeaker(speaker, name) {
       method: "POST", body: { speaker, name: clean, consent: "persistent" },
     });
     banner(flash, t("job.speakers.enrolled", { name: out.speaker.display_name }), "ok");
+  } catch (err) {
+    banner(flash, errorText(err, t));
+  }
+}
+
+async function mergeSelected() {
+  const selected = [...state.mergeSelection].sort();
+  if (selected.length < 2) {
+    banner(flash, t("job.merge.need_two"));
+    return;
+  }
+  if (!confirm(t("job.merge.confirm", { n: selected.length }))) return;
+  const target = selected[0];
+  try {
+    const out = await api(`/api/jobs/${jobId}/merge`, {
+      method: "POST", body: { target, sources: selected.slice(1) },
+    });
+    state.mergeSelection.clear();
+    banner(flash, t("job.merge.done", { n: selected.length, target }), "ok");
+    await loadSummary();
+    await loadTranscript();
+  } catch (err) {
+    banner(flash, errorText(err, t));
+  }
+}
+
+async function undoLastMerge() {
+  const merges = state.summary?.meta?.speaker_merges || [];
+  if (!merges.length) {
+    banner(flash, t("job.merge.none"));
+    return;
+  }
+  try {
+    await api(`/api/jobs/${jobId}/merge/undo`, {
+      method: "POST", body: { snapshot_id: merges[merges.length - 1].snapshot_id },
+    });
+    state.mergeSelection.clear();
+    banner(flash, t("job.merge.undone"), "ok");
+    await loadSummary();
+    await loadTranscript();
   } catch (err) {
     banner(flash, errorText(err, t));
   }
@@ -310,6 +368,9 @@ document.getElementById("cancel").addEventListener("click", async () => {
     btn.textContent = t("job.cancel");
   }
 });
+
+document.getElementById("merge-selected").addEventListener("click", mergeSelected);
+document.getElementById("undo-merge").addEventListener("click", undoLastMerge);
 
 /* -- data loading ------------------------------------------------------ */
 async function loadSummary() {

@@ -69,9 +69,15 @@ never writes a voiceprint. **Enrol voice** is the separate, explicit action
 that stores the speaker's vector in the registry (`persistent` consent); jobs
 with saved artifacts reuse the vector computed during transcription, older jobs
 recompute it from a few of that speaker's longest utterances. An active name
-cannot be enrolled twice — manage the existing entry instead. Treat low scores
-with suspicion: diarization can split one person into several clusters, and a
-confident-looking name on a 0.08-score cluster is not evidence. The ▶ button
+cannot be enrolled twice — manage the existing entry instead. When diarization
+has split one person into several clusters, tick their checkboxes and press
+**Merge selected**: the first selected id survives, all utterances and turns
+move to it, and the saved vectors are combined into a speech-time-weighted
+centroid. Replay, evaluation and enrolment then see one voice instead of
+several. Every merge writes a snapshot under `<data-dir>/snapshots/`, and
+**Undo merge** restores the previous result byte-for-byte. Treat low scores
+with suspicion: a confident-looking name on a 0.08-score cluster is not
+evidence. The ▶ button
 asks the server for a decoded WAV slice of the source, so listening to a turn
 does not seek inside a compressed long file.
 Cancel is cooperative: the cancel flag is checked on stage boundaries, so a
@@ -164,6 +170,8 @@ Two details are worth knowing before extending this layer:
 | GET | `/api/jobs/{id}/summary` | header facts + speaker cards |
 | POST | `/api/jobs/{id}/rename` | set `speaker_display`, regenerate text formats |
 | POST | `/api/jobs/{id}/enroll` | store one speaker's vector in the registry |
+| POST | `/api/jobs/{id}/merge` | merge speaker clusters into one identity |
+| POST | `/api/jobs/{id}/merge/undo` | restore the pre-merge snapshot |
 | GET | `/api/jobs/{id}/export?fmt=json\|txt\|srt\|md` | download |
 | GET | `/api/jobs/{id}/audio` | original file with range support |
 | GET | `/api/jobs/{id}/clip?start=&seconds=` | decoded WAV slice |
@@ -208,7 +216,7 @@ Interactive docs are at `/api/docs`.
 ## 6. Tests
 
 ```bash
-python -m pytest -q        # 84 tests, no GPU, no model downloads
+python -m pytest -q        # 86 tests, no GPU, no model downloads
 ```
 
 `tests/test_server.py` drives the app in-process with `httpx.ASGITransport`
