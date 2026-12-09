@@ -48,6 +48,14 @@ Change types: **Added** · **Changed** · **Fixed** · **Removed** · **Deprecat
   utterances from the source audio. No embedding is returned to the browser,
   and enrolling a name that is already active is refused with 409.
 
+### Changed
+
+- Reorganised all three READMEs (English / 中文 / 日本語) around a beginner's
+  path: prerequisites, a first run, Mermaid architecture and call-graph
+  diagrams, a stage-by-stage explanation of how pyannote, Whisper and the
+  optional alignment/reconciliation steps fit together, and a tuning table.
+  Added `README.zh.md` and cross-language links. No behaviour changed.
+
 ### Fixed
 
 - `sdts serve --registry PATH` only affected the registry-management page;
