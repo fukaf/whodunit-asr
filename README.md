@@ -23,7 +23,7 @@ This README is written for a first-time user who has heard of Whisper and pyanno
 - What has to be installed or approved before the first run?
 - Which two or three settings actually move accuracy?
 
-If you already know the stack and want reference material, go straight to [§8 Going further](#8-going-further).
+If you already know the stack and want reference material, go straight to [§9 Going further](#9-going-further).
 
 ---
 
@@ -277,7 +277,72 @@ Audio and transcripts are sensitive data: the whole pipeline, registry and web U
 
 ---
 
-## 8. Going further
+## 8. Common questions
+
+### Concepts that are easy to mix up
+
+| Not the same | Difference |
+|---|---|
+| **Diarization** vs **identification** | pyannote only says "speaker A spoke from 4.1 s to 9.5 s". Mapping that cluster to a real name is a separate enrolment/identification step, off by default. |
+| `speaker` vs `speaker_display` | `speaker` is the raw cluster id (`SPEAKER_00`); `speaker_display` is the optional human name. Exports show the latter when present. |
+| **Rename** vs **Merge** | Renaming changes one label for this transcript only. Merging declares several clusters to be the same voice and rewrites all utterances, turns, vectors and exports. |
+| **Replay** vs **a new job** | Replay reuses saved segments/turns/vectors and only redoes fusion + identification + export. A new job repeats the expensive ASR and diarization. |
+| `granularity: segment` vs `word` | Segment mode is the default and preserves Whisper's sentences. Word mode needs forced alignment plus NLTK data and is only useful for per-word attribution. |
+
+### Settings and models
+
+**Can pyannote be told how many speakers are in the recording?**
+Yes. Set `diarization.num_speakers: 4` in YAML, pass `--num-speakers 4` on the CLI, or use the same field in the web form. If you only know a range, set `min_speakers` / `max_speakers` instead. Run `--diarize-only` first to inspect the timeline cheaply. A wrong count is worse than no count: too few merges different people, too many splits one person.
+
+**Which runs first, Whisper or pyannote?**
+Inside each chunk the code calls `Diarizer.diarize_array()` (pyannote) first and the ASR engine (Whisper) second; optional wav2vec2 alignment follows both. They do not exchange labels until `fuse()` joins `Segment`s with `Turn`s, which is why swapping either engine is local to one module.
+
+**What do the chunk settings actually change?**
+`chunk_seconds: 1800` decodes at most 30 minutes at a time so GPU memory stays flat; `chunk_overlap_seconds: 15` gives the models context at the boundary. Each chunk keeps only items whose midpoint falls in its own stride, so the overlap does not duplicate sentences. Do not change `audio.sample_rate` — both Whisper and pyannote require 16000.
+
+**Can this run without a GPU or without internet?**
+CPU works with `--device cpu --compute-type int8` at roughly 0.6–0.8 RTF (about realtime). The first run needs the Whisper weights and the gated pyannote pipeline from Hugging Face. For an air-gapped machine, `git lfs clone` the self-contained pyannote repo once and load it from disk; the CLI itself never phones home, and the workbench binds to `127.0.0.1`.
+
+### Results and accuracy
+
+**Is `SPEAKER_00` a real person's name?**
+No. It is a cluster id that is only meaningful inside this run. Typing a name in the web UI writes `speaker_display` and regenerates exports for that job; it does not create a voiceprint. Use **Enrol voice** (or `sdts enroll`) when you want future recordings to match that voice.
+
+**Why does one sentence contain words from the person before or after?**
+A second speaker must hold at least `min_part_share` (0.25) of a sentence before it is split, so short back-channels get folded into the dominant speaker. Approximate Whisper word timings can move a boundary word too. Try a replay sweep with `merge.min_part_share` 0.10 / 0.15 / 0.25 and compare the text. A long stretch of the wrong speaker inside one cluster is a different problem — diarization itself — and needs `num_speakers` tuning or a merge.
+
+**Why is one person split across many clusters, and what does Merge change?**
+pyannote splits on pauses, and a weak/short voice may not produce enough samples for a stable cluster. **Merge selected** makes those ids one identity: utterances, turns, vectors and exports all move to the first selected id, with a snapshot you can undo. Merge does not touch the audio. Enrol *after* merging so the voiceprint is built from all of that person's samples.
+
+**Are the 0.70 / 0.55 match thresholds safe?**
+No — they are placeholders. Use `mode: review`, listen to the suggested matches, and run `python -m sdts calibrate --pairs pairs.csv` on your own labelled pairs before switching to `auto`. The web job page has a one-click **Apply** for accepted suggestions so you never need to re-transcribe just to accept a name.
+
+**Which output file is authoritative?**
+The JSON. `.txt`, `.srt` and `.md` are renderings of it and are regenerated after a rename, merge or replay. The `meta` block records the models, timing and RTF used for that run.
+
+**Can I check the speaker timeline before paying for a full ASR run?**
+Yes: `python -m sdts call.mp3 --diarize-only` prints the timeline as JSON and exits. It still uses the pyannote model and token, but skips Whisper entirely.
+
+**How do I measure whether a threshold change helped?**
+Correct a copy of the result JSON into a gold file (same utterance shape) and use the web **Evaluate** page or `POST /api/eval` to get DER, WER/CER and the miss/false-alarm/confusion breakdown. Replays and evaluation are designed to be used together.
+
+### Day-to-day pitfalls
+
+**Why did Japanese punctuation disappear?**
+`condition_on_previous_text: false` makes Whisper settle into an unpunctuated style after the initial prompt wears off. Keep it `true` (the default here). Use a short `initial_prompt` for names; a longer prompt does not help punctuation. Do not bolt on a punctuation-restoration model — the common ones do not support Japanese.
+
+**Why can't I replay an older job?**
+Replay reads segments, turns and vectors saved at transcription time. Jobs created before artifacts existed have none, so they must be transcribed once more. Even for new jobs, replay cannot change ASR, diarization or cross-chunk clustering — only the tail of the pipeline.
+
+**Can I expose the web workbench to teammates?**
+Not as-is. It has no login, so it refuses a non-loopback bind unless `--allow-remote` is passed, and then only with same-origin checks. It is built for one trusted local machine; put authentication in front of it if you must share it, and keep the voice registry on trusted storage.
+
+**Can it transcribe live audio?**
+No. This is a file-batch design. Keeping the ASR stage on a sliding window would be possible, but pyannote's offline pipeline would need to be replaced with an online clusterer, and identity tracking would have to move to running centroids. That is a separate project, not a config toggle.
+
+---
+
+## 9. Going further
 
 - [docs/web-ui.md](docs/web-ui.md) — pages, REST endpoints, replay/sweep, gold JSON format, security boundary.
 - [docs/speaker-identity-plan.md](docs/speaker-identity-plan.md) — why names are enrolment rather than diarization, thresholds and consent model.

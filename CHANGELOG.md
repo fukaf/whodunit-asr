@@ -53,7 +53,8 @@ Change types: **Added** · **Changed** · **Fixed** · **Removed** · **Deprecat
 - Reorganised all three READMEs (English / 中文 / 日本語) around a beginner's
   path: prerequisites, a first run, Mermaid architecture and call-graph
   diagrams, a stage-by-stage explanation of how pyannote, Whisper and the
-  optional alignment/reconciliation steps fit together, and a tuning table.
+  optional alignment/reconciliation steps fit together, a tuning table and a
+  Q&A section covering common settings, look-alike concepts and pitfalls.
   Added `README.zh.md` and cross-language links. No behaviour changed.
 
 ### Fixed
