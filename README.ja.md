@@ -292,7 +292,7 @@ flowchart LR
 ### 設定とモデル
 
 **pyannote に話者数を事前に指定できますか？**
-できます。YAML の `diarization.num_speakers: 4`、CLI の `--num-speakers 4`、Web の新規ジョブフォームの同じ欄で指定します。範囲しか分からなければ `min_speakers` / `max_speakers` を使ってください。まず `--diarize-only` でタイムラインを安く確認するのがおすすめです。間違った指定は指定しないより厄介で、少なすぎると別人をまとめ、多すぎると一人を分割してしまいます。
+できます。YAML の `diarization.num_speakers: 4`、CLI の `--num-speakers 4`、Web の新規ジョブフォームの同じ欄で指定します。まず `--diarize-only` でタイムラインを安く確認するのがおすすめです。間違った指定は指定しないより厄介で、少なすぎると別人をまとめ、多すぎると一人を分割してしまいます。**適用範囲**：`min_speakers` / `max_speakers` も設定とCLIに存在しますが、pyannote へ渡すのは単一ファイル用の `Diarizer.diarize()` だけです。CLI / Web のチャンク処理は `diarize_array()` を呼び、`num_speakers` しか渡しません。ジョブでは範囲指定に頼らないでください。
 
 **Whisper と pyannote、どちらが先に動きますか？**
 各チャンク内では `Diarizer.diarize_array()`（pyannote）が先、ASR エンジン（Whisper）が後です。任意のアライメントはその後。両者がラベルを交換するのは `fuse()` が `Segment` と `Turn` を結合するときだけなので、どちらかを差し替えても影響は1モジュール内です。

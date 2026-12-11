@@ -29,6 +29,9 @@ diarization:
   pipeline: pyannote/speaker-diarization-community-1
   device: cuda
   num_speakers: 4             # set it when you know it; huge accuracy win
+  # Scope: these bounds are honoured only by the single-file Diarizer.diarize()
+  # API. The chunked CLI/web pipeline uses diarize_array(), which forwards only
+  # num_speakers; leave these null for `python -m sdts` and `sdts serve` jobs.
   min_speakers: null
   max_speakers: null
   mode: exclusive             # reassign overlap to one speaker (transcript-friendly)

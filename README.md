@@ -292,7 +292,7 @@ Audio and transcripts are sensitive data: the whole pipeline, registry and web U
 ### Settings and models
 
 **Can pyannote be told how many speakers are in the recording?**
-Yes. Set `diarization.num_speakers: 4` in YAML, pass `--num-speakers 4` on the CLI, or use the same field in the web form. If you only know a range, set `min_speakers` / `max_speakers` instead. Run `--diarize-only` first to inspect the timeline cheaply. A wrong count is worse than no count: too few merges different people, too many splits one person.
+Yes. Set `diarization.num_speakers: 4` in YAML, pass `--num-speakers 4` on the CLI, or use the same field in the web form. Run `--diarize-only` first to inspect the timeline cheaply. A wrong count is worse than no count: too few merges different people, too many splits one person. **Scope note:** `min_speakers` / `max_speakers` also exist in the config and CLI, but they are only forwarded by the single-file `Diarizer.diarize()` API. The chunked CLI/web pipeline calls `diarize_array()`, which forwards only `num_speakers` — do not rely on the range fields for jobs.
 
 **Which runs first, Whisper or pyannote?**
 Inside each chunk the code calls `Diarizer.diarize_array()` (pyannote) first and the ASR engine (Whisper) second; optional wav2vec2 alignment follows both. They do not exchange labels until `fuse()` joins `Segment`s with `Turn`s, which is why swapping either engine is local to one module.

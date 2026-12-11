@@ -292,7 +292,7 @@ flowchart LR
 ### 设置与模型
 
 **pyannote 可以预先指定说话人数吗？**
-可以。YAML 里写 `diarization.num_speakers: 4`，命令行用 `--num-speakers 4`，Web 新建任务表单里也有同一字段。只知道范围就用 `min_speakers` / `max_speakers`。建议先用 `--diarize-only` 便宜地看一眼时间线。人数猜错比不猜更糟：猜少会把不同的人合并，猜多会把一个人拆开。
+可以。YAML 里写 `diarization.num_speakers: 4`，命令行用 `--num-speakers 4`，Web 新建任务表单里也有同一字段。建议先用 `--diarize-only` 便宜地看一眼时间线。人数猜错比不猜更糟：猜少会把不同的人合并，猜多会把一个人拆开。**适用范围**：`min_speakers` / `max_speakers` 虽然也在配置和 CLI 里，但只有单文件接口 `Diarizer.diarize()` 会把它们传给 pyannote；CLI / Web 的分块流水线走 `diarize_array()`，只传 `num_speakers`——跑任务时不要依赖这两个范围字段。
 
 **Whisper 和 pyannote 谁先跑？**
 每个分块里代码先调用 `Diarizer.diarize_array()`（pyannote），再调用 ASR 引擎（Whisper）；可选对齐在两者之后。它们直到 `fuse()` 把 `Segment` 与 `Turn` 拼起来时才交换标签，所以替换其中任何一个都只需改一个模块。

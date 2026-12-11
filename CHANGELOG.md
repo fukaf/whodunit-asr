@@ -56,6 +56,10 @@ Change types: **Added** · **Changed** · **Fixed** · **Removed** · **Deprecat
   optional alignment/reconciliation steps fit together, a tuning table and a
   Q&A section covering common settings, look-alike concepts and pitfalls.
   Added `README.zh.md` and cross-language links. No behaviour changed.
+- Documented the actual scope of `min_speakers` / `max_speakers`: only the
+  single-file `Diarizer.diarize()` API forwards them to pyannote. The chunked
+  CLI/web pipeline (`diarize_array()`) honours only `num_speakers`. The example
+  config now says so inline. No code or interface change.
 
 ### Fixed
 
